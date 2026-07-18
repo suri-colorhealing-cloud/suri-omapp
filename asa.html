@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>朝のカード</title>
+<meta name="theme-color" content="#F2F3F1">
+
+<!-- ★ここに、GASのウェブアプリURL（https://script.google.com/macros/s/…/exec）を貼ってください -->
+<script>const API_URL = "ここにGASのウェブアプリURLを貼る";</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --paper: #F2F3F1;   /* 明け方の白磁 */
+    --ink:   #33383B;   /* 青みの墨 */
+    --faint: #7C848A;   /* 淡墨 */
+    --drop:  #5A7D8C;   /* 雫青 */
+    --dew:   #E2E7E6;   /* 露（罫線） */
+    --mincho: "Shippori Mincho", serif;
+    --gothic: "Zen Kaku Gothic New", sans-serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--gothic);
+    font-size: 15px;
+    line-height: 1.9;
+    letter-spacing: 0.02em;
+    padding: max(28px, env(safe-area-inset-top)) 24px 64px;
+  }
+  .card { max-width: 400px; margin: 0 auto; }
+
+  /* 雫のしるし */
+  .drop-mark { display: block; margin: 4px auto 22px; width: 14px; height: 20px; opacity: 0; }
+  .loaded .drop-mark { animation: fall 1.1s ease-out forwards; }
+  @keyframes fall {
+    from { opacity: 0; transform: translateY(-8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  header { text-align: center; margin-bottom: 8px; }
+  .date {
+    font-family: var(--mincho);
+    font-weight: 600;
+    font-size: 22px;
+    letter-spacing: 0.08em;
+  }
+  .sekki { color: var(--faint); font-size: 12.5px; letter-spacing: 0.14em; margin-top: 2px; }
+  .koyomi-event {
+    font-family: var(--mincho); font-size: 13.5px; color: var(--drop);
+    margin-top: 10px;
+  }
+  .rule {
+    width: 36px; height: 1px; background: var(--drop);
+    margin: 22px auto; border: 0; opacity: 0.55;
+  }
+
+  .opening {
+    font-family: var(--mincho); text-align: center;
+    font-size: 15px; color: var(--ink); margin-bottom: 6px;
+  }
+
+  section { margin: 26px 0; }
+  .label {
+    font-size: 11px; letter-spacing: 0.26em; color: var(--faint);
+    margin-bottom: 6px;
+  }
+  .content { white-space: pre-line; }
+
+  /* 今日の問い：いちばん静かな見せ場 */
+  section.question { margin: 44px 0 40px; text-align: center; }
+  section.question .label { margin-bottom: 14px; }
+  section.question .content {
+    font-family: var(--mincho); font-size: 17.5px; line-height: 2.1;
+    letter-spacing: 0.05em;
+  }
+
+  footer { text-align: center; color: var(--faint); font-size: 13px; margin-top: 36px; }
+  footer .closing { margin-bottom: 4px; }
+  footer .guide { font-family: var(--mincho); letter-spacing: 0.2em; }
+
+  .state { text-align: center; color: var(--faint); margin-top: 96px; line-height: 2.2; }
+
+  .fade { opacity: 0; transform: translateY(6px); transition: opacity .7s ease, transform .7s ease; }
+  .loaded .fade { opacity: 1; transform: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fade, .drop-mark { transition: none; animation: none; opacity: 1; transform: none; }
+  }
+</style>
+</head>
+<body>
+<div class="card" id="app">
+  <p class="state">したくをしています…</p>
+</div>
+
+<script>
+(function () {
+  const app = document.getElementById('app');
+
+  const LABELS = {
+    '今日の空': '今日の空',
+    '今日の位置': '今日の位置',
+    '今日のセルフケア': 'セルフケア',
+    '今日の問い': '問い'
+  };
+
+  function esc(t) {
+    const d = document.createElement('div');
+    d.textContent = t;
+    return d.innerHTML;
+  }
+
+  function render(data) {
+    let html = '';
+    html += '<svg class="drop-mark" viewBox="0 0 14 20" fill="none" aria-hidden="true">' +
+      '<path d="M7 1.5C7 1.5 1.5 9 1.5 13a5.5 5.5 0 0 0 11 0C12.5 9 7 1.5 7 1.5Z" ' +
+      'stroke="#5A7D8C" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+
+    // 暦セクション → ヘッダーに吸い上げ
+    const koyomi = data.sections.find(s => s.title === '暦');
+    html += '<header class="fade">';
+    if (koyomi) {
+      const lines = koyomi.content.split('\n');
+      const head = lines[0] || '';
+      const m = head.match(/^(.+?)・(.+)$/);
+      html += '<div class="date">' + esc(m ? m[1] : head) + '</div>';
+      if (m) html += '<div class="sekki">' + esc(m[2]) + '</div>';
+      if (lines[1]) html += '<div class="koyomi-event">' + esc(lines[1]) + '</div>';
+    } else {
+      html += '<div class="date">' + esc(data.date) + '</div>';
+    }
+    html += '</header><hr class="rule fade">';
+
+    data.sections.forEach(s => {
+      if (s.title === '暦') return;
+      if (s.title === '今日の問い') {
+        html += '<section class="question fade"><div class="label">問い</div>' +
+                '<div class="content">' + esc(s.content) + '</div></section>';
+        return;
+      }
+      let label = LABELS[s.title] || s.title;
+      if (s.title.indexOf('天気') === 0) label = s.title.replace(/[（(].*$/, '');
+      html += '<section class="fade"><div class="label">' + esc(label) + '</div>' +
+              '<div class="content">' + esc(s.content) + '</div></section>';
+    });
+
+    html += '<footer class="fade">';
+    if (data.closing) html += '<div class="closing">' + esc(data.closing) + '</div>';
+    if (data.guide) html += '<div class="guide">— ' + esc(data.guide) + '</div>';
+    html += '</footer>';
+
+    app.innerHTML = html;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.body.classList.add('loaded');
+    }));
+  }
+
+  if (!API_URL || API_URL.indexOf('http') !== 0) {
+    app.innerHTML = '<p class="state">はじめに、ファイル先頭のAPI_URLに<br>GASのウェブアプリURLを貼ってください。</p>';
+    return;
+  }
+
+  fetch(API_URL, { cache: 'no-store', redirect: 'follow' })
+    .then(r => r.json())
+    .then(data => {
+      if (!data || !data.sections || !data.sections.length) {
+        app.innerHTML = '<p class="state">今朝の分はまだ届いていないようです。<br>配信のあとに、もう一度開いてみてください。</p>';
+        return;
+      }
+      render(data);
+    })
+    .catch(() => {
+      app.innerHTML = '<p class="state">今朝の分を取りに行けませんでした。<br>電波のよいところで開き直してみてください。</p>';
+    });
+})();
+</script>
+</body>
+</html>
